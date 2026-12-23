@@ -1,337 +1,160 @@
-import React, { useEffect, useState, useCallback, useRef } from "react";
-import Hero from "./components/Hero/Hero";
-import Work from "./components/Work/Work";
-import About from "./components/About/About";
-import Stack from "./components/Stack/Stack";
-import Experience from "./components/Experience/Experience";
-import Contact from "./components/Contact/Contact";
-import ScrollProgress from "./components/ScrollProgress/ScrollProgress";
-import Navbar from "./components/Navbar/Navbar";
-import Mascot from "./components/Mascot/Mascot";
-import PageLoader from "./components/PageLoader/PageLoader";
-import Terminal from "./components/Terminal/Terminal";
-import IdleDim from "./components/EasterEggs/IdleDim";
-import Rain from "./components/EasterEggs/Rain";
-import "./index.css";
+import { useCallback, useEffect, useRef, useState } from 'react'
+import Loader from './components/Loader'
+import Nav from './components/Nav'
+import Palette from './components/Palette'
+import Rain from './components/Rain'
+import Home from './pages/Home'
+import Project from './pages/Project'
+import { projects } from './data/content'
+import { toggleTheme } from './lib/store'
+import { ScrollTrigger, gsap, pauseScroll, reduced, resumeScroll, scrollToId, scrollToY, startScroll } from './lib/motion'
+import './components/Shell.css'
 
-const Grain = () => (
-  <svg className="grain-overlay">
-    <filter id="noiseFilter">
-      <feTurbulence
-        type="fractalNoise"
-        baseFrequency="0.8"
-        numOctaves="3"
-        stitchTiles="stitch"
-      />
-    </filter>
-    <rect width="100%" height="100%" filter="url(#noiseFilter)" />
-  </svg>
-);
+/* Routes live in the hash so the site works on any static host:
+   #work  -> a section of the home page      #/work/bnpl -> a project page */
+const readRoute = () => {
+  const m = window.location.hash.match(/^#\/work\/([\w-]+)$/)
+  return m && projects.some((p) => p.slug === m[1]) ? m[1] : 'home'
+}
+const readSection = () => (/^#[a-z]+$/.test(window.location.hash) ? window.location.hash.slice(1) : null)
 
-function App() {
-  const [loading, setLoading] = useState(true);
-  const [terminal, setTerminal] = useState(false);
-  const [isInverted, setIsInverted] = useState(false);
-  const [rainActive, setRainActive] = useState(false);
-  const [broken404, setBroken404] = useState(false);
-  const [fixing404, setFixing404] = useState(false);
+// Settled by the hero (or right away on a project page) once it has something to show.
+let heroReady
+const hero = new Promise((r) => { heroReady = r })
+const fonts = Promise.all(['600 80px "Mona Sans"', '800 expanded 80px "Mona Sans"'].map((f) => document.fonts.load(f).catch(() => {})))
+const ready = Promise.all([hero, fonts])
 
-  const invertedRef = useRef(false);
-  const mainRef = useRef(null);
-  const navbarRef = useRef(null);
-  const originalPositionsRef = useRef(null);
-  const rainCooldownRef = useRef(false);
-  const sectionsBreakableRef = useRef([]);
+export default function App() {
+  const [route, setRoute] = useState(readRoute)
+  const [phase, setPhase] = useState('loading') // loading, opening, done
+  const [palette, setPalette] = useState(false)
+  const [raining, setRaining] = useState(false)
+  const [broken, setBroken] = useState(false)
+  const wipe = useRef(null)
+  const shown = useRef(route)
+  const homeY = useRef(0)
+
+  useEffect(startScroll, [])
 
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
+    window.history.scrollRestoration = 'manual'
+    if (readRoute() !== 'home') heroReady()
+    pauseScroll()
+    ready.then(() => {
+      ScrollTrigger.refresh()
+      const s = readSection()
+      if (s) scrollToId(s, true)
+    })
+  }, [])
 
+  const onOpen = useCallback(() => {
+    setPhase('opening')
+    resumeScroll()
+  }, [])
+  const onLoaded = useCallback(() => setPhase('done'), [])
+
+  // Page change: a panel in the project's colour rises, the page swaps behind it.
   useEffect(() => {
-    const nav = document.querySelector(`[data-navbar="true"]`);
-    const main = document.querySelector(`[data-main="true"]`);
-    if (nav) navbarRef.current = nav;
-    if (main) {
-      mainRef.current = main;
-      const sections = main.querySelectorAll("section");
-      sectionsBreakableRef.current = Array.from(sections);
+    let tl
+    const onHash = () => {
+      const next = readRoute()
+      if (next === shown.current) {
+        const s = readSection()
+        if (s) scrollToId(s)
+        return
+      }
+      if (shown.current === 'home') homeY.current = window.scrollY
+      shown.current = next
+      const swap = () => {
+        setRoute(next)
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          ScrollTrigger.refresh()
+          const s = readSection()
+          if (next !== 'home') scrollToY(0, true)
+          else if (s) scrollToId(s, true)
+          else scrollToY(homeY.current, true)
+        }))
+      }
+      if (reduced()) return swap()
+      const el = wipe.current
+      const p = projects.find((x) => x.slug === next)
+      el.dataset.tone = p?.tone ?? 'orange'
+      el.firstChild.textContent = p?.name ?? 'Mirudull'
+      tl?.kill()
+      tl = gsap.timeline()
+        .set(el, { visibility: 'visible' })
+        .fromTo(el, { clipPath: 'inset(100% 0% 0% 0% round 60px)' }, { clipPath: 'inset(0% 0% 0% 0% round 0px)', duration: 0.7, ease: 'expo.inOut' })
+        .fromTo(el.firstChild, { yPercent: 120, opacity: 0 }, { yPercent: 0, opacity: 1, duration: 0.5, ease: 'power3.out' }, 0.35)
+        .add(swap)
+        .to(el.firstChild, { yPercent: -120, opacity: 0, duration: 0.4, ease: 'power3.in' }, '+=0.25')
+        .to(el, { clipPath: 'inset(0% 0% 100% 0% round 60px)', duration: 0.7, ease: 'expo.inOut' }, '<0.1')
+        .set(el, { visibility: 'hidden' })
     }
-  }, [loading]);
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
 
   useEffect(() => {
-    let buffer = "";
-    let timer = null;
+    const p = projects.find((x) => x.slug === route)
+    document.title = p ? `${p.name} · Mirudull` : 'Mirudull Portfolio'
+  }, [route])
 
-    const handleKeydown = (e) => {
-      if (terminal && e.key === "Escape") {
-        setTerminal(false);
-        return;
+  useEffect(() => {
+    document.documentElement.classList.toggle('broken', broken)
+  }, [broken])
+
+  useEffect(() => {
+    if (!palette) return
+    pauseScroll()
+    return resumeScroll
+  }, [palette])
+
+  const egg = useCallback((name) => {
+    if (name === 'invert') toggleTheme()
+    if (name === '404') setBroken(true)
+    if (name === 'rain') setRaining(true)
+  }, [])
+
+  // Ctrl/Cmd+K opens the palette. Typing INVERT, 404 or RAIN outside a field still does what it did.
+  useEffect(() => {
+    let buf = ''
+    let timer
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPalette((x) => !x)
+        return
       }
-      if (loading || terminal) return;
-
-      buffer += e.key.toUpperCase();
-      if (buffer.length > 6) buffer = buffer.slice(-6);
-
-      if (buffer === "INVERT") {
-        document.body.classList.add("glitch-active");
-
-        const elements = document.querySelectorAll("h1, h2, h3, p, span, div");
-        elements.forEach((el) => {
-          const originalTransform = el.style.transform;
-          const randomX = (Math.random() - 0.5) * 20;
-          const randomY = (Math.random() - 0.5) * 10;
-          el.style.transform = `translate(${randomX}px, ${randomY}px)`;
-          el.style.textShadow = "2px 0 #FF3B3B, -2px 0 #4ECDC4";
-
-          setTimeout(() => {
-            el.style.transform = originalTransform;
-            el.style.textShadow = "none";
-          }, 150);
-        });
-
-        setTimeout(() => {
-          document.body.classList.remove("glitch-active");
-          setIsInverted((prev) => {
-            const next = !prev;
-            invertedRef.current = next;
-            document.body.classList.toggle("inverted", next);
-            return next;
-          });
-        }, 400);
-        buffer = "";
-        clearTimeout(timer);
-        timer = setTimeout(() => {
-          buffer = "";
-        }, 2000);
-        return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length > 1 || e.target.closest?.('input, textarea')) return
+      buf = (buf + e.key.toLowerCase()).slice(-6)
+      const hit = ['invert', '404', 'rain'].find((w) => buf.endsWith(w))
+      if (hit) {
+        egg(hit)
+        buf = ''
       }
-
-      if (buffer.length >= 3) {
-        const suffix = buffer.slice(-3);
-        if (suffix === "404" && !broken404) {
-          trigger404Break();
-          buffer = "";
-          clearTimeout(timer);
-          timer = setTimeout(() => {
-            buffer = "";
-          }, 2000);
-          return;
-        }
-      }
-
-      if (buffer.length >= 4) {
-        const suffix = buffer.slice(-4);
-        if (suffix === "RAIN" && !rainCooldownRef.current) {
-          setRainActive(true);
-          rainCooldownRef.current = true;
-          setTimeout(() => {
-            setRainActive(false);
-            setTimeout(() => {
-              rainCooldownRef.current = false;
-            }, 3000);
-          }, 4000);
-          buffer = "";
-          clearTimeout(timer);
-          timer = setTimeout(() => {
-            buffer = "";
-          }, 2000);
-          return;
-        }
-      }
-
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        buffer = "";
-      }, 2000);
-    };
-
-    window.addEventListener("keydown", handleKeydown);
+      clearTimeout(timer)
+      timer = setTimeout(() => { buf = '' }, 2000)
+    }
+    window.addEventListener('keydown', onKey)
     return () => {
-      window.removeEventListener("keydown", handleKeydown);
-      clearTimeout(timer);
-    };
-  }, [loading, terminal, broken404]);
-
-  const trigger404Break = useCallback(() => {
-    const sections = sectionsBreakableRef.current;
-    if (sections.length === 0) return;
-
-    originalPositionsRef.current = sections.map((section) => {
-      const style = window.getComputedStyle(section);
-      return {
-        position: style.position,
-        top: style.top,
-        left: style.left,
-        transform: style.transform,
-        zIndex: style.zIndex,
-      };
-    });
-
-    sections.forEach((section) => {
-      const randomTop = Math.random() * 60 + 5;
-      const randomLeft = Math.random() * 80 + 5;
-      const randomZ = Math.floor(Math.random() * 20) + 1;
-
-      section.style.position = "absolute";
-      section.style.top = `${randomTop}%`;
-      section.style.left = `${randomLeft}%`;
-      section.style.zIndex = randomZ;
-      section.style.transition = "all 400ms cubic-bezier(0.34, 1.56, 0.64, 1)";
-    });
-
-    if (navbarRef.current) {
-      navbarRef.current.style.transition =
-        "transform 400ms cubic-bezier(0.34, 1.56, 0.64, 1)";
-      navbarRef.current.style.transform = "rotate(15deg)";
+      window.removeEventListener('keydown', onKey)
+      clearTimeout(timer)
     }
+  }, [egg])
 
-    setBroken404(true);
-  }, []);
-
-  const fix404 = useCallback(() => {
-    const sections = sectionsBreakableRef.current;
-    const originals = originalPositionsRef.current;
-    if (!sections.length || !originals) return;
-
-    setFixing404(true);
-
-    sections.forEach((section, i) => {
-      const orig = originals[i];
-      section.style.transition = "all 800ms cubic-bezier(0.76, 0, 0.24, 1)";
-      section.style.position = orig.position;
-      section.style.top = orig.top;
-      section.style.left = orig.left;
-      section.style.zIndex = orig.zIndex;
-    });
-
-    if (navbarRef.current) {
-      navbarRef.current.style.transition =
-        "transform 800ms cubic-bezier(0.76, 0, 0.24, 1)";
-      navbarRef.current.style.transform = "rotate(0deg)";
-    }
-
-    setTimeout(() => {
-      sections.forEach((section, i) => {
-        const orig = originals[i];
-        section.style.transition = "";
-        section.style.position = orig.position;
-        section.style.top = orig.top;
-        section.style.left = orig.left;
-        section.style.zIndex = orig.zIndex;
-      });
-
-      if (navbarRef.current) {
-        navbarRef.current.style.transition = "";
-        navbarRef.current.style.transform = "rotate(0deg)";
-      }
-
-      setBroken404(false);
-      setFixing404(false);
-      originalPositionsRef.current = null;
-    }, 800);
-  }, []);
-
-  useEffect(() => {
-    if (!isInverted) return;
-
-    let timeoutId;
-
-    const scheduleGlitch = () => {
-      if (!invertedRef.current) return;
-
-      const elements = document.querySelectorAll(
-        "h1, h2, h3, p, a, span.label-text",
-      );
-      if (elements.length === 0) return;
-
-      const count = Math.floor(Math.random() * 2) + 1;
-      for (let i = 0; i < count; i++) {
-        const idx = Math.floor(Math.random() * elements.length);
-        const el = elements[idx];
-        if (!el) continue;
-
-        const shift = (Math.random() - 0.5) * 2;
-        el.style.transition = "none";
-        el.style.transform = `translateX(${shift}px)`;
-        el.style.textShadow = `1px 0 rgba(255,59,59,0.3), -1px 0 rgba(78,205,196,0.3)`;
-
-        setTimeout(() => {
-          el.style.transform = "";
-          el.style.textShadow = "none";
-        }, 80);
-      }
-
-      timeoutId = setTimeout(scheduleGlitch, 2000 + Math.random() * 3000);
-    };
-
-    timeoutId = setTimeout(scheduleGlitch, 2000 + Math.random() * 3000);
-
-    return () => clearTimeout(timeoutId);
-  }, [isInverted]);
-
-  const handleLoaderDone = useCallback(() => {
-    setLoading(false);
-  }, []);
+  const openPalette = useCallback(() => setPalette(true), [])
+  const closePalette = useCallback(() => setPalette(false), [])
+  const stopRain = useCallback(() => setRaining(false), [])
 
   return (
     <>
-      {loading && <PageLoader onDone={handleLoaderDone} />}
-      {terminal && <Terminal onClose={() => setTerminal(false)} />}
-      {!loading && <IdleDim />}
-      <Rain active={rainActive} />
-      <Navbar />
-    
-      <Mascot />
-      <Grain />
-      <ScrollProgress />
-      <main data-main="true">
-        <Hero />
-        <Work />
-        <About />
-        <Stack />
-        <Experience />
-        <Contact />
-      </main>
-
-      {broken404 && (
-        <div
-          style={{
-            position: "fixed",
-            top: "50%",
-            left: "50%",
-            transform: "translate(-50%, -50%)",
-            zIndex: 99999,
-          }}
-        >
-          <button
-            onClick={fix404}
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: "0.72rem",
-              letterSpacing: "0.2em",
-              textTransform: "uppercase",
-              color: "#FFF",
-              border: "1px solid var(--riso-red)",
-              background: "var(--riso-red)",
-              padding: "12px 24px",
-              cursor: "pointer",
-              transition: "background 0.2s, color 0.2s",
-            }}
-            onMouseEnter={(e) => {
-              e.target.style.background = "transparent";
-              e.target.style.color = "var(--riso-red)";
-            }}
-            onMouseLeave={(e) => {
-              e.target.style.background = "var(--riso-red)";
-              e.target.style.color = "#FFF";
-            }}
-          >
-            [ FIX IT ]
-          </button>
-        </div>
-      )}
+      <Nav route={route} onPalette={openPalette} />
+      {route === 'home' ? <Home started={phase !== 'loading'} onReady={heroReady} /> : <Project key={route} slug={route} />}
+      {palette && <Palette onClose={closePalette} onEgg={egg} />}
+      {raining && <Rain onDone={stopRain} />}
+      {broken && <button className="btn fix" autoFocus onClick={() => setBroken(false)}>404. Put it back</button>}
+      <div className="wipe" ref={wipe} aria-hidden="true"><b /></div>
+      {phase !== 'done' && <Loader ready={ready} onOpen={onOpen} onDone={onLoaded} />}
     </>
-  );
+  )
 }
-
-export default App;

@@ -1,0 +1,16 @@
+.process { display: flex; gap: 12px; padding-block: 0; height: min(660px, 92svh); }
+.process article { position: relative; flex: 1 1 0; overflow: hidden; border-radius: var(--round); background: var(--tone); color: var(--on); cursor: pointer; transition: flex-grow .9s var(--out); }
+.process article.on { flex-grow: 2.7; }
+.process h2 { position: absolute; z-index: 1; left: clamp(18px, 2.4vw, 36px); top: clamp(16px, 2.2vw, 32px); font-size: clamp(3rem, 7vw, 7.4rem); font-stretch: 75%; letter-spacing: -.02em; transition: font-stretch .9s var(--out); }
+.process .on h2 { font-stretch: 115%; }
+.process h2 button::after { content: ''; position: absolute; inset: -40px -200vw -100vh -40px; }
+.process svg { position: absolute; right: -40px; bottom: -40px; width: 330px; max-width: none; fill: var(--on); opacity: .1; transition: scale 1s var(--out), rotate 1s var(--out), right 1s var(--out), bottom 1s var(--out); }
+.process .on svg { scale: 1.1; right: 10px; bottom: 10px; opacity: .14; }
+.process article:nth-child(2).on svg { rotate: 90deg; }
+.process p { position: absolute; left: clamp(18px, 2.4vw, 36px); bottom: clamp(20px, 2.4vw, 36px); width: min(30em, 40vw); font-size: clamp(17px, 1.55vw, 23px); font-weight: 550; line-height: 1.32; letter-spacing: -.015em; opacity: 0; translate: 0 30px; transition: opacity .2s, translate .2s; }
+.process .on p { opacity: 1; translate: none; transition: opacity .5s .25s, translate .9s .2s var(--out); }
+@media (max-width: 800px) {
+  .process { flex-direction: column; height: 660px; }
+  .process p { width: auto; right: 20px; }
+  .process svg { width: 210px; }
+}

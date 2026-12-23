@@ -1,0 +1,7 @@
+.ld { position: fixed; inset: 0; z-index: 1000; padding: 0 var(--gutter); background: #0C0C0E; color: #F1F1EF; overflow: hidden; display: grid; grid-template-rows: 1fr 1fr; }
+.ld-word { align-self: end; display: flex; font-size: clamp(4rem, 19vw, 21rem); line-height: .86; letter-spacing: 0; padding: .1em 0 .16em; margin-left: -.03em; overflow: hidden; }
+.ld-foot { display: flex; justify-content: space-between; align-items: flex-start; padding-top: clamp(18px, 2.4vw, 36px); }
+.ld-note { font-size: clamp(15px, 1.4vw, 20px); font-weight: 500; line-height: 1.35; }
+.ld-clip { overflow: hidden; }
+.ld-num b { display: block; font-size: clamp(6rem, 19vw, 19rem); line-height: .8; font-weight: 300; font-stretch: 75%; letter-spacing: -.05em; font-variant-numeric: tabular-nums; color: var(--orange); padding-bottom: .05em; }
+.ld-bar { position: absolute; left: var(--gutter); right: var(--gutter); top: calc(50% - 3px); height: 6px; border-radius: 6px; background: var(--orange); transform: scaleX(0); transform-origin: left; }

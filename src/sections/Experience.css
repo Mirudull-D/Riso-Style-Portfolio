@@ -1,0 +1,8 @@
+.job { position: relative; display: grid; grid-template-columns: 5fr 7fr; gap: 32px; padding: clamp(28px, 4vw, 64px) 0; }
+.job::before { content: ''; position: absolute; inset: 0 0 auto; height: 8px; border-radius: 8px; background: linear-gradient(90deg, var(--tone) var(--fill, 100%), var(--line) 0); }
+.job-time b { display: block; font-size: clamp(3.4rem, 7.5vw, 8rem); font-stretch: 75%; font-weight: 650; letter-spacing: -.02em; line-height: .88; }
+.job-time p { margin-top: 12px; color: var(--mute); font-weight: 550; }
+.job h3 { font-size: clamp(2.2rem, 4.6vw, 4.8rem); letter-spacing: -.045em; }
+.job-role { font-size: clamp(19px, 1.7vw, 25px); font-weight: 600; letter-spacing: -.02em; margin: 14px 0 18px; }
+.job .tags { margin-top: 24px; }
+@media (max-width: 800px) { .job { grid-template-columns: 1fr; gap: 26px; } }
